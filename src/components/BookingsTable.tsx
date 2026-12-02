@@ -7,6 +7,7 @@ import {
   Smartphone, Monitor, ShieldCheck, ShieldAlert, Copy, Check 
 } from 'lucide-react';
 import { BookingRecord } from '@/lib/types';
+import { getCurrencySymbol } from '@/lib/constants';
 import { formatToIST } from '@/lib/timeUtils';
 import { encodeBookingToken } from '@/lib/tokenUtils';
 
@@ -420,7 +421,7 @@ export const BookingsTable: React.FC<BookingsTableProps> = ({
                 </tr>
               ) : (
                 filteredBookings.map((b) => {
-                  const currencySymbol = b.payment?.currency === 'INR' ? '₹' : b.payment?.currency === 'USD' ? '$' : b.payment?.currency === 'AED' ? 'AED' : b.payment?.currency;
+                  const currencySymbol = getCurrencySymbol(b.payment?.currency);
                   const isFullPaid = b.payment?.fullAmountPaid === 'yes';
                   const dueInfo = getDueStatus(b);
                   const batchName = b.program?.productEnrolled || b.batchName;

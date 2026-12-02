@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { PW_GLOBAL_LOGO_BASE64 } from '@/lib/logoBase64';
 import { Printer, ArrowLeft, ShieldAlert, CheckCircle2, Clock, Check } from 'lucide-react';
 import { BookingRecord } from '@/lib/types';
+import { getCurrencySymbol } from '@/lib/constants';
 import Link from 'next/link';
 
 export default function ReceiptPage() {
@@ -61,7 +62,7 @@ export default function ReceiptPage() {
   }
 
   const { student, payment, sales, program, terms } = booking;
-  const currencySymbol = payment.currency === 'INR' ? '₹' : payment.currency === 'USD' ? '$' : payment.currency === 'AED' ? 'AED' : payment.currency;
+  const currencySymbol = getCurrencySymbol(payment.currency);
   const isFullPaid = payment.fullAmountPaid === 'yes';
   const batchName = program?.productEnrolled || booking.batchName;
 

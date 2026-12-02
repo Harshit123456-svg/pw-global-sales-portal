@@ -81,13 +81,44 @@ export const TARGET_EXAM_MONTHS = [
 
 export const CURRENCIES = [
   { code: 'INR', symbol: '₹', name: 'Indian Rupee (INR)' },
+  // MENA Region — GCC
   { code: 'AED', symbol: 'AED', name: 'UAE Dirham (AED)' },
   { code: 'SAR', symbol: 'SAR', name: 'Saudi Riyal (SAR)' },
+  { code: 'QAR', symbol: 'QAR', name: 'Qatari Riyal (QAR)' },
+  { code: 'KWD', symbol: 'KWD', name: 'Kuwaiti Dinar (KWD)' },
+  { code: 'BHD', symbol: 'BHD', name: 'Bahraini Dinar (BHD)' },
+  { code: 'OMR', symbol: 'OMR', name: 'Omani Rial (OMR)' },
+  // MENA Region — Levant, North Africa & Greater MENA
+  { code: 'EGP', symbol: 'EGP', name: 'Egyptian Pound (EGP)' },
+  { code: 'JOD', symbol: 'JOD', name: 'Jordanian Dinar (JOD)' },
+  { code: 'MAD', symbol: 'MAD', name: 'Moroccan Dirham (MAD)' },
+  { code: 'TND', symbol: 'TND', name: 'Tunisian Dinar (TND)' },
+  { code: 'DZD', symbol: 'DZD', name: 'Algerian Dinar (DZD)' },
+  { code: 'LBP', symbol: 'LBP', name: 'Lebanese Pound (LBP)' },
+  { code: 'IQD', symbol: 'IQD', name: 'Iraqi Dinar (IQD)' },
+  { code: 'LYD', symbol: 'LYD', name: 'Libyan Dinar (LYD)' },
+  { code: 'YER', symbol: 'YER', name: 'Yemeni Rial (YER)' },
+  { code: 'SYP', symbol: 'SYP', name: 'Syrian Pound (SYP)' },
+  { code: 'SDG', symbol: 'SDG', name: 'Sudanese Pound (SDG)' },
+  { code: 'ILS', symbol: 'ILS', name: 'Israeli New Shekel (ILS)' },
+  { code: 'IRR', symbol: 'IRR', name: 'Iranian Rial (IRR)' },
+  { code: 'MRU', symbol: 'MRU', name: 'Mauritanian Ouguiya (MRU)' },
+  { code: 'DJF', symbol: 'DJF', name: 'Djiboutian Franc (DJF)' },
+  { code: 'SOS', symbol: 'SOS', name: 'Somali Shilling (SOS)' },
+  { code: 'TRY', symbol: 'TRY', name: 'Turkish Lira (TRY)' },
+  // Global Currencies
   { code: 'USD', symbol: '$', name: 'US Dollar (USD)' },
   { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar (SGD)' },
   { code: 'GBP', symbol: '£', name: 'British Pound (GBP)' },
   { code: 'EUR', symbol: '€', name: 'Euro (EUR)' }
 ];
+
+/** Returns display symbol for a currency code (e.g. INR -> ₹, AED -> AED, QAR -> QAR). */
+export function getCurrencySymbol(code?: string): string {
+  const normalized = (code || 'INR').trim().toUpperCase();
+  const found = CURRENCIES.find(c => c.code === normalized);
+  return found ? found.symbol : normalized;
+}
 
 export const ADMISSION_TERMS_AND_CONDITIONS = [
   {

@@ -9,7 +9,7 @@ import {
   FileText, CheckSquare, Square, Lock, KeyRound, ShieldCheck,
   RefreshCw, Mail, UserCheck
 } from 'lucide-react';
-import { GRADES, TARGET_EXAM_MONTHS, COUNTRIES, ADMISSION_TERMS_AND_CONDITIONS } from '@/lib/constants';
+import { GRADES, TARGET_EXAM_MONTHS, COUNTRIES, ADMISSION_TERMS_AND_CONDITIONS, getCurrencySymbol } from '@/lib/constants';
 import { BookingRecord } from '@/lib/types';
 import { PhoneInput } from '@/components/PhoneInput';
 import { decodeBookingToken } from '@/lib/tokenUtils';
@@ -528,7 +528,7 @@ function ParentOnboardingContent() {
   }
 
   const currency = booking?.payment?.currency || 'INR';
-  const currencySymbol = currency === 'INR' ? '₹' : currency === 'USD' ? '$' : currency === 'AED' ? 'AED' : currency;
+  const currencySymbol = getCurrencySymbol(currency);
   const batchName = booking?.program?.productEnrolled || booking?.batchName || 'PW Global SAT Programme';
 
   return (

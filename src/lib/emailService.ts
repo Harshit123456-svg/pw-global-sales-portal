@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { BookingRecord } from './types';
-import { PW_GLOBAL_DEFAULT_SUPPORT_EMAIL } from './constants';
+import { PW_GLOBAL_DEFAULT_SUPPORT_EMAIL, getCurrencySymbol } from './constants';
 import { getSettings } from './settingsService';
 import { PW_GLOBAL_LOGO_BASE64 } from './logoBase64';
 
@@ -8,7 +8,7 @@ import { PW_GLOBAL_LOGO_BASE64 } from './logoBase64';
 function generateEmailHtml(booking: BookingRecord): string {
   const { student, payment, sales, program, terms, id } = booking;
   const currency = payment.currency || 'INR';
-  const currencySymbol = currency === 'INR' ? '₹' : currency === 'USD' ? '$' : currency === 'AED' ? 'AED' : currency;
+  const currencySymbol = getCurrencySymbol(currency);
 
   const isFullPaid = payment.fullAmountPaid === 'yes';
   const salesRepName = sales?.salesRepresentative || 'PW Global Admissions Team';
@@ -256,7 +256,7 @@ function generateEmailHtml(booking: BookingRecord): string {
 function generateParentSigningInviteHtml(booking: BookingRecord, signingUrl: string): string {
   const { student, payment, sales, program, id } = booking;
   const currency = payment.currency || 'INR';
-  const currencySymbol = currency === 'INR' ? '₹' : currency === 'USD' ? '$' : currency === 'AED' ? 'AED' : currency;
+  const currencySymbol = getCurrencySymbol(currency);
   const batchName = program?.productEnrolled || booking.batchName;
   const salesRepName = sales?.salesRepresentative || 'PW Global Admissions Team';
 
