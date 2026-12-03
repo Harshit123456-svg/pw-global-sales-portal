@@ -4,6 +4,7 @@ import { sendEnrollmentEmails } from '@/lib/emailService';
 import { syncBookingToGoogleSheet } from '@/lib/googleSheet';
 import { getNowIST } from '@/lib/timeUtils';
 import { verifyUnlockToken } from '@/lib/otpService';
+import { decodeBookingToken } from '@/lib/tokenUtils';
 
 export async function GET(
   req: NextRequest,
@@ -13,7 +14,7 @@ export async function GET(
     const tokenQuery = req.nextUrl.searchParams.get('t');
     let booking = getBookingById(params.id);
     if (!booking && tokenQuery) {
-      booking = getBookingById(tokenQuery);
+      booking = getBookingById(tokenQuery) || decodeBookingToken(tokenQuery) || undefined;
     }
     if (!booking) {
       return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 });
@@ -44,21 +45,38 @@ export async function PUT(
 ) {
   try {
     const body = await req.json();
-    let existing = getBookingById(params.id);
+    const rawToken = body.token || body.originalBooking?.token || '';
+    const tokenRecord = rawToken ? decodeBookingToken(rawToken) : null;
+    const existingFromDb =
+      getBookingById(params.id) || (rawToken ? getBookingById(rawToken) : undefined);
 
-    // Fallback 1: If not found in storage, but client supplied originalBooking (e.g. from state), use it!
-    if (!existing && body.originalBooking) {
-      existing = body.originalBooking;
-    }
-
-    // Fallback 2: Check token in body if params.id was 'stateless' or not found
-    if (!existing && body.token) {
-      existing = getBookingById(body.token);
-    }
+    let existing = existingFromDb
+      ? JSON.parse(JSON.stringify(existingFromDb))
+      : tokenRecord
+        ? JSON.parse(JSON.stringify(tokenRecord))
+        : body.originalBooking
+          ? JSON.parse(JSON.stringify(body.originalBooking))
+          : null;
 
     if (!existing) {
       return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 });
     }
+
+    // Strictly preserve the original counsellor sales metadata (especially sourceOfLead)
+    // so it is never lost across serverless instances or altered on the parent end.
+    const preservedSourceOfLead =
+      existingFromDb?.sales?.sourceOfLead ||
+      tokenRecord?.sales?.sourceOfLead ||
+      body.originalBooking?.sales?.sourceOfLead ||
+      existing.sales?.sourceOfLead ||
+      '';
+    existing.sales = {
+      ...(body.originalBooking?.sales || {}),
+      ...(tokenRecord?.sales || {}),
+      ...(existing.sales || {}),
+      ...(existingFromDb?.sales || {}),
+      sourceOfLead: preservedSourceOfLead,
+    };
     const wasPending = existing.status === 'pending_parent_fill';
     const nowBecomingComplete = body.status === 'completed';
 

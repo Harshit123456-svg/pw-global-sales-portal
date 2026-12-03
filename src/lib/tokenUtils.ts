@@ -41,12 +41,13 @@ export function base64UrlToUint8(str: string): Uint8Array {
 }
 
 /**
- * Creates an ultra-compact stateless token (< 400 characters).
+ * Creates an ultra-compact stateless token (< 450 characters).
  * 
  * CRITICAL FIX FOR URI_TOO_LONG:
- * - Photo URLs, long audit user agents, and internal marketing sources are STRICTLY EXCLUDED.
+ * - Photo URLs and long audit user agents are STRICTLY EXCLUDED.
  * - Single-letter compact keys are used.
- * - Maximum string lengths are capped to guarantee the token is always under 450 bytes.
+ * - Maximum string lengths are capped to guarantee the token stays compact.
+ * - Preserves internal sourceOfLead (`sl`) so serverless completion never falls back to Direct Inquiry.
  * - This guarantees that Vercel's edge network NEVER triggers HTTP 414 URI_TOO_LONG.
  */
 export function encodeBookingToken(booking: BookingRecord): string {
@@ -67,6 +68,8 @@ export function encodeBookingToken(booking: BookingRecord): string {
       ay: (booking.program?.academicYear || '2025-2026').substring(0, 20),
       pr: (booking.program?.programSelection || 'Group').substring(0, 10),
       gh: (booking.program?.groupHours || 'Complete Course').substring(0, 40),
+      csd: (booking.program?.courseStartDate || '').substring(0, 20),
+      ced: (booking.program?.courseEndDate || '').substring(0, 20),
       cp: Number(booking.payment?.coursePrice) || 0,
       sp: Number(booking.payment?.soldPrice) || 0,
       ap: Number(booking.payment?.amountPaid) || 0,
@@ -75,6 +78,7 @@ export function encodeBookingToken(booking: BookingRecord): string {
       cu: (booking.payment?.currency || 'INR').substring(0, 10),
       sr: (booking.sales?.salesRepresentative || '').substring(0, 60),
       se_m: (booking.sales?.counsellorEmail || '').substring(0, 60),
+      sl: (booking.sales?.sourceOfLead || '').substring(0, 60),
       sd: (booking.sales?.saleDate || '').substring(0, 20),
       cr_t: (booking.createdAt || new Date().toISOString()).substring(0, 30),
       cr_ist: (booking.createdAtIST || '').substring(0, 40)
@@ -131,13 +135,15 @@ export function decodeBookingToken(token: string): BookingRecord | null {
           salesRepresentative: parsed.sr || 'PW Global Admissions',
           counsellorEmail: parsed.se_m || '',
           counsellorPhone: '',
-          sourceOfLead: '', // Strictly omitted for parent link
+          sourceOfLead: parsed.sl || '',
           saleDate: parsed.sd || ''
         },
         program: {
           academicYear: parsed.ay || '2025-2026',
           programSelection: parsed.pr === '1-1' ? '1-1' : 'Group',
           groupHours: parsed.gh || 'Complete Course',
+          courseStartDate: parsed.csd || '',
+          courseEndDate: parsed.ced || '',
           productEnrolled: parsed.bn || ''
         },
         payment: {
@@ -203,7 +209,7 @@ export function decodeBookingToken(token: string): BookingRecord | null {
           salesRepresentative: parsed.sales?.salesRepresentative || '',
           counsellorEmail: parsed.sales?.counsellorEmail || '',
           counsellorPhone: parsed.sales?.counsellorPhone || '',
-          sourceOfLead: '',
+          sourceOfLead: parsed.sales?.sourceOfLead || '',
           saleDate: parsed.sales?.saleDate || ''
         },
         program: parsed.program || {

@@ -35,6 +35,7 @@ function ParentOnboardingContent() {
   const searchParams = useSearchParams();
   const idOrToken = (params?.id as string) || '';
   const tokenFromQuery = searchParams?.get('t') || '';
+  const urlToken = tokenFromQuery || searchParams?.get('token') || (idOrToken.startsWith('tok_') ? idOrToken : '');
 
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState<BookingRecord | null>(null);
@@ -223,7 +224,7 @@ function ParentOnboardingContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bookingId: targetBooking.id,
-          token: targetBooking.token || (idOrToken.startsWith('tok_') ? idOrToken : ''),
+          token: urlToken || targetBooking.token || '',
           originalBooking: targetBooking
         })
       });
@@ -269,7 +270,7 @@ function ParentOnboardingContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bookingId: booking.id,
-          token: booking.token || (idOrToken.startsWith('tok_') ? idOrToken : ''),
+          token: urlToken || booking.token || '',
           originalBooking: booking,
           enteredOtp: fullCode,
           challengeToken
@@ -461,7 +462,7 @@ function ParentOnboardingContent() {
           ...payload,
           unlockToken,
           originalBooking: booking,
-          token: booking?.token || (idOrToken.startsWith('tok_') ? idOrToken : '')
+          token: urlToken || booking?.token || ''
         })
       });
 

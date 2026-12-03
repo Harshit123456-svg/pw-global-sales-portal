@@ -30,7 +30,7 @@ export const BookingsTable: React.FC<BookingsTableProps> = ({
 
   const handleCopyLink = (b: BookingRecord) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const token = (b.token && b.token.startsWith('tok_')) ? b.token : encodeBookingToken(b);
+    const token = encodeBookingToken(b);
     const url = `${origin}/parent/${b.id}?t=${token}`;
     navigator.clipboard.writeText(url);
     setCopiedId(b.id);
