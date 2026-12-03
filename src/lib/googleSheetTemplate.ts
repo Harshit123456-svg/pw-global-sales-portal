@@ -33,6 +33,7 @@ function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     status: "ok",
     result: "success",
+    version: "v2-upsert-in-place",
     message: "PhysicsWallah Global Admissions Webhook is ONLINE, HEALTHY & ACCESSIBLE!",
     timestampIST: Utilities.formatDate(new Date(), "Asia/Kolkata", "dd/MM/yyyy, hh:mm:ss a 'IST'")
   })).setMimeType(ContentService.MimeType.JSON);
@@ -220,7 +221,7 @@ function doPost(e) {
         for (var r = 0; r < existingData.length; r++) {
           var rowEmailOnly = (existingData[r][emailCol] || "").toString().trim().toLowerCase();
           var rowStatus = (existingData[r][statusCol] || "").toString().trim().toUpperCase();
-          if (rowStatus === "PENDING_PARENT_SIGNATURE" && ((incomingEmail && rowEmailOnly === incomingEmail) || (incomingPrevEmail && rowEmailOnly === incomingPrevEmail))) {
+          if ((rowStatus === "" || rowStatus.indexOf("PENDING") !== -1) && ((incomingEmail && rowEmailOnly === incomingEmail) || (incomingPrevEmail && rowEmailOnly === incomingPrevEmail))) {
             targetRow = r + 2;
             break;
           }
