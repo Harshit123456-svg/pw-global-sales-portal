@@ -121,6 +121,8 @@ export async function PUT(
       auditNotes = `Submitted from counsellor network IP (${counsellorIp})`;
     }
 
+    const previousStudentEmail = existing.student?.studentEmail || '';
+
     // Merge student details
     if (body.student) {
       existing.student = { ...existing.student, ...body.student };
@@ -214,9 +216,9 @@ export async function PUT(
         };
       }
 
-      // Trigger Google Sheet sync with IST timestamps
+      // Trigger Google Sheet sync with IST timestamps (updates existing row by Booking ID / Student Email)
       try {
-        sheetResult = await syncBookingToGoogleSheet(existing);
+        sheetResult = await syncBookingToGoogleSheet(existing, previousStudentEmail);
         existing.googleSheetSync = {
           synced: sheetResult?.synced ?? false,
           timestamp: new Date().toISOString(),

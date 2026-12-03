@@ -5,7 +5,7 @@ import { formatToIST, getNowIST } from './timeUtils';
 
 export { GOOGLE_APPS_SCRIPT_TEMPLATE };
 
-export function formatBookingForGoogleSheet(b: BookingRecord) {
+export function formatBookingForGoogleSheet(b: BookingRecord, previousStudentEmail?: string) {
   const auditBadge = b.audit?.authenticityBadge || (b.status === 'completed' ? 'Verified Enrolment' : 'Pending Signature');
   
   let deviceAuditInfo = '';
@@ -37,6 +37,7 @@ export function formatBookingForGoogleSheet(b: BookingRecord) {
     fatherName: b.student?.fatherName || '',
     grade: b.student?.grade || '',
     studentEmail: b.student?.studentEmail || '',
+    previousStudentEmail: previousStudentEmail || b.student?.studentEmail || '',
     parentEmail: b.student?.parentEmail || '',
     parentPhone: b.student?.parentPhone || '',
     originCountry: b.student?.originCountry || '',
@@ -69,7 +70,10 @@ export function formatBookingForGoogleSheet(b: BookingRecord) {
   };
 }
 
-export async function syncBookingToGoogleSheet(booking: BookingRecord): Promise<{
+export async function syncBookingToGoogleSheet(
+  booking: BookingRecord,
+  previousStudentEmail?: string
+): Promise<{
   synced: boolean;
   message?: string;
   error?: string;
@@ -93,7 +97,7 @@ export async function syncBookingToGoogleSheet(booking: BookingRecord): Promise<
   }
 
   try {
-    const payload = formatBookingForGoogleSheet(booking);
+    const payload = formatBookingForGoogleSheet(booking, previousStudentEmail);
     const response = await fetch(webhookUrl, {
       method: 'POST',
       headers: {

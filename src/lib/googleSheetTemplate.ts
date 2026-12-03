@@ -22,7 +22,9 @@ export const GOOGLE_APPS_SCRIPT_TEMPLATE = `
  * 
  * FEATURES:
  * - Timestamps are automatically converted & saved in Indian Standard Time (IST - UTC+05:30).
- * - Automatic Sorting: The newest admissions are always kept at the top of the sheet (Row 2)!
+ * - Smart Row Upsert (No Duplicates): When the parent signs the agreement, updates the existing entry
+ *   in-place matching Booking ID and Student Email instead of inserting a duplicate row!
+ * - Automatic Sorting: New bookings are always kept at the top of the sheet (Row 2).
  * - Authenticity Audit: Highlights whether the parent genuinely signed from their own mobile device
  *   or if it was submitted from the counsellor's machine.
  */
@@ -121,7 +123,7 @@ function doPost(e) {
     // Format IST Timestamp
     var istTimestamp = data.submissionTimestampIST || Utilities.formatDate(new Date(), "Asia/Kolkata", "dd/MM/yyyy, hh:mm:ss a 'IST'");
 
-    // Determine row insertion (Insert after header so newest bookings are at the very top!)
+    // Build row array (39 columns)
     var newRow = [
       data.id || "",
       data.saleDate || "",
@@ -164,20 +166,104 @@ function doPost(e) {
       istTimestamp
     ];
 
-    // Insert row right below header (Row 2) so latest entries are always on top!
-    sheet.insertRowAfter(1);
-    sheet.getRange(2, 1, 1, newRow.length).setValues([newRow]);
+    // Check if an entry already exists based on Booking ID & Student Email so parent signatures
+    // update the existing row in-place instead of creating a duplicate row.
+    var incomingId = (data.id || "").toString().trim().toUpperCase();
+    var incomingEmail = (data.studentEmail || "").toString().trim().toLowerCase();
+    var incomingPrevEmail = (data.previousStudentEmail || "").toString().trim().toLowerCase();
+    var lastRow = sheet.getLastRow();
+    var targetRow = -1;
 
-    // Color code authenticity
-    var auditCell = sheet.getRange(2, 6);
+    if (lastRow >= 2) {
+      var lastCol = Math.max(sheet.getLastColumn(), newRow.length);
+      var headerValues = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+      var idCol = 0;
+      var emailCol = 10;
+      var sourceCol = 4;
+      var statusCol = 37;
+
+      for (var h = 0; h < headerValues.length; h++) {
+        var hdr = (headerValues[h] || "").toString().trim().toLowerCase();
+        if (hdr === "booking id") idCol = h;
+        else if (hdr.indexOf("student email") !== -1) emailCol = h;
+        else if (hdr.indexOf("source of lead") !== -1) sourceCol = h;
+        else if (hdr.indexOf("admission status") !== -1) statusCol = h;
+      }
+
+      var existingData = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+
+      // Priority 1: Match by Booking ID AND Student Email (scans from Row 2 / latest entry first)
+      if (incomingId && (incomingEmail || incomingPrevEmail)) {
+        for (var r = 0; r < existingData.length; r++) {
+          var rowId = (existingData[r][idCol] || "").toString().trim().toUpperCase();
+          var rowEmail = (existingData[r][emailCol] || "").toString().trim().toLowerCase();
+          if (rowId === incomingId && ((incomingEmail && rowEmail === incomingEmail) || (incomingPrevEmail && rowEmail === incomingPrevEmail))) {
+            targetRow = r + 2;
+            break;
+          }
+        }
+      }
+
+      // Priority 2: Match by Booking ID (covers Generate Parent Link where Student Email was blank initially)
+      if (targetRow === -1 && incomingId) {
+        for (var r = 0; r < existingData.length; r++) {
+          var rowIdOnly = (existingData[r][idCol] || "").toString().trim().toUpperCase();
+          if (rowIdOnly === incomingId) {
+            targetRow = r + 2;
+            break;
+          }
+        }
+      }
+
+      // Priority 3: When parent confirms admission, fallback to latest pending row matching Student Email
+      if (targetRow === -1 && data.status === "completed" && (incomingEmail || incomingPrevEmail)) {
+        for (var r = 0; r < existingData.length; r++) {
+          var rowEmailOnly = (existingData[r][emailCol] || "").toString().trim().toLowerCase();
+          var rowStatus = (existingData[r][statusCol] || "").toString().trim().toUpperCase();
+          if (rowStatus === "PENDING_PARENT_SIGNATURE" && ((incomingEmail && rowEmailOnly === incomingEmail) || (incomingPrevEmail && rowEmailOnly === incomingPrevEmail))) {
+            targetRow = r + 2;
+            break;
+          }
+        }
+      }
+
+      // Preserve counsellor's original Source of Lead if incoming is blank or defaulted to "Direct Inquiry"
+      if (targetRow !== -1) {
+        var existingSource = (existingData[targetRow - 2][sourceCol] || "").toString().trim();
+        if (existingSource && (!data.sourceOfLead || data.sourceOfLead === "Direct Inquiry")) {
+          newRow[4] = existingSource;
+        }
+      }
+    }
+
+    var writeRow = 2;
+    if (targetRow !== -1) {
+      sheet.getRange(targetRow, 1, 1, newRow.length).setValues([newRow]);
+      writeRow = targetRow;
+    } else {
+      // Insert row right below header (Row 2) so new entries appear on top!
+      sheet.insertRowAfter(1);
+      sheet.getRange(2, 1, 1, newRow.length).setValues([newRow]);
+      writeRow = 2;
+    }
+
+    // Color code authenticity on the written row
+    var auditCell = sheet.getRange(writeRow, 6);
     if ((data.authenticityBadge || "").indexOf("Genuine") !== -1) {
       auditCell.setBackground("#dcfce7").setFontColor("#166534").setFontWeight("bold");
     } else if ((data.authenticityBadge || "").indexOf("Same IP") !== -1) {
       auditCell.setBackground("#fee2e2").setFontColor("#991b1b").setFontWeight("bold");
+    } else {
+      auditCell.setBackground(null).setFontColor(null).setFontWeight("normal");
     }
 
-    return ContentService.createTextOutput(JSON.stringify({ result: "success", id: data.id, sorted: "newest_on_top" }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({
+      result: "success",
+      id: data.id,
+      action: targetRow !== -1 ? "updated_existing_row" : "inserted_new_row",
+      row: writeRow,
+      sorted: "newest_on_top"
+    })).setMimeType(ContentService.MimeType.JSON);
   } catch (error) {
     return ContentService.createTextOutput(JSON.stringify({ result: "error", message: error.toString() }))
       .setMimeType(ContentService.MimeType.JSON);
