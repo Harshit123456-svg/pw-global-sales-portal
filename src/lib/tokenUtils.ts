@@ -67,7 +67,7 @@ export function encodeBookingToken(booking: BookingRecord): string {
       bn: (booking.batchName || booking.program?.productEnrolled || 'PW Global SAT Prep').substring(0, 100),
       ay: (booking.program?.academicYear || '2025-2026').substring(0, 20),
       pr: (booking.program?.programSelection || 'Group').substring(0, 10),
-      gh: (booking.program?.groupHours || 'Complete Course').substring(0, 40),
+      gh: (booking.program?.groupHours || '').substring(0, 60),
       csd: (booking.program?.courseStartDate || '').substring(0, 20),
       ced: (booking.program?.courseEndDate || '').substring(0, 20),
       cp: Number(booking.payment?.coursePrice) || 0,
@@ -141,7 +141,7 @@ export function decodeBookingToken(token: string): BookingRecord | null {
         program: {
           academicYear: parsed.ay || '2025-2026',
           programSelection: parsed.pr === '1-1' ? '1-1' : 'Group',
-          groupHours: parsed.gh || 'Complete Course',
+          groupHours: parsed.gh || (parsed.pr === '1-1' ? '' : 'Complete Course'),
           courseStartDate: parsed.csd || '',
           courseEndDate: parsed.ced || '',
           productEnrolled: parsed.bn || ''

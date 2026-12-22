@@ -32,6 +32,33 @@ export const GROUP_HOURS_OPTIONS = [
   'Custom Hours'
 ];
 
+export const SESSION_HOURS_OPTIONS = [
+  '10 Hours',
+  '15 Hours',
+  '20 Hours',
+  '25 Hours',
+  '30 Hours',
+  '35 Hours',
+  '40 Hours',
+  '45 Hours',
+  '50 Hours',
+  '55 Hours',
+  '60 Hours'
+];
+
+export function formatSelectedProgramHours(
+  programSelection: '1-1' | 'Group',
+  groupHours: string,
+  sessionHours: string
+): string {
+  if (programSelection === '1-1') {
+    return sessionHours || SESSION_HOURS_OPTIONS[0];
+  }
+  if (!sessionHours) return groupHours;
+  if (!groupHours || groupHours === 'Custom Hours') return sessionHours;
+  return `${groupHours} (${sessionHours})`;
+}
+
 export const COUNTRIES = [
   'United Arab Emirates (UAE)',
   'Saudi Arabia (KSA)',

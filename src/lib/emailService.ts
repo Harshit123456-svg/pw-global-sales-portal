@@ -163,9 +163,9 @@ function generateEmailHtml(booking: BookingRecord): string {
           <td class="label">Program Selection</td>
           <td class="value"><strong>${program?.programSelection || 'Group'}</strong></td>
         </tr>
-        ${program?.programSelection === 'Group' ? `
+        ${(program?.groupHours || program?.programSelection === 'Group') ? `
         <tr>
-          <td class="label">Group Hours / Modules</td>
+          <td class="label">Hours / Modules</td>
           <td class="value"><strong>${program?.groupHours || 'Complete Course'}</strong></td>
         </tr>` : ''}
         <tr>

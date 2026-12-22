@@ -44,7 +44,7 @@ export function formatBookingForGoogleSheet(b: BookingRecord, previousStudentEma
     countryOfResidence: b.student?.countryOfResidence || '',
     city: b.student?.city || '',
     programSelection: b.program?.programSelection || 'Group',
-    groupHours: b.program?.groupHours || 'Complete Course',
+    groupHours: b.program?.groupHours || (b.program?.programSelection === '1-1' ? '' : 'Complete Course'),
     courseStartDate: b.program?.courseStartDate || '',
     courseEndDate: b.program?.courseEndDate || '',
     productEnrolled: b.program?.productEnrolled || b.batchName,
