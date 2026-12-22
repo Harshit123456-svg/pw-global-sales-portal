@@ -65,6 +65,7 @@ export function formatBookingForGoogleSheet(b: BookingRecord, previousStudentEma
     targetScore: b.student?.targetScore || '',
     targetExamMonth: b.student?.targetExamMonth || '',
     targetSchool: b.student?.targetSchool || '',
+    photoUrl: b.student?.photoUrl || '',
     status: b.status,
     submissionTimestampIST: getNowIST()
   };
@@ -77,6 +78,7 @@ export async function syncBookingToGoogleSheet(
   synced: boolean;
   message?: string;
   error?: string;
+  photoDriveUrl?: string;
 }> {
   const settings = getSettings();
   const webhookUrl = settings.googleSheetWebhookUrl;
@@ -118,7 +120,10 @@ export async function syncBookingToGoogleSheet(
     const data = await response.json().catch(() => ({ result: 'ok' }));
     return {
       synced: true,
-      message: 'Successfully recorded & sorted in Google Sheet (IST)'
+      message: 'Successfully recorded & sorted in Google Sheet (IST)',
+      photoDriveUrl: typeof data?.photoDriveUrl === 'string' && data.photoDriveUrl.startsWith('http')
+        ? data.photoDriveUrl
+        : undefined
     };
   } catch (err: any) {
     console.error('[GoogleSheet] Error syncing row:', err);

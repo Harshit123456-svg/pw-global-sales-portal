@@ -14,6 +14,7 @@ export interface StudentDetails {
   targetExamMonth?: string;
   targetSchool?: string;
   photoUrl?: string; // Base64 or uploaded URL
+  photoDriveUrl?: string; // Permanent Google Drive link saved via Apps Script
 }
 
 export interface ProgramDetails {

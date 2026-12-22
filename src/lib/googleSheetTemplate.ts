@@ -24,6 +24,8 @@ export const GOOGLE_APPS_SCRIPT_TEMPLATE = `
  * - Timestamps are automatically converted & saved in Indian Standard Time (IST - UTC+05:30).
  * - Smart Row Upsert (No Duplicates): When the parent signs the agreement, updates the existing entry
  *   in-place matching Booking ID and Student Email instead of inserting a duplicate row!
+ * - Automatic Student Photo Upload: Saves parent-uploaded student photos to Google Drive folder
+ *   "PW Global - Student Photos" and embeds the image directly in the Google Sheet cell + Drive link!
  * - Automatic Sorting: New bookings are always kept at the top of the sheet (Row 2).
  * - Authenticity Audit: Highlights whether the parent genuinely signed from their own mobile device
  *   or if it was submitted from the counsellor's machine.
@@ -33,7 +35,7 @@ function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     status: "ok",
     result: "success",
-    version: "v2-upsert-in-place",
+    version: "v3-upsert-with-drive-photo",
     message: "PhysicsWallah Global Admissions Webhook is ONLINE, HEALTHY & ACCESSIBLE!",
     timestampIST: Utilities.formatDate(new Date(), "Asia/Kolkata", "dd/MM/yyyy, hh:mm:ss a 'IST'")
   })).setMimeType(ContentService.MimeType.JSON);
@@ -68,63 +70,114 @@ function doPost(e) {
     }
 
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+    var expectedHeaders = [
+      "Booking ID", 
+      "Sale Date (IST)", 
+      "Academic Year", 
+      "Sales Representative", 
+      "Source of Lead (Internal)",
+      "Authenticity Audit (Who Filled)", 
+      "Parent Device & IP Audit",
+      "Student Name", 
+      "Father Name", 
+      "Grade", 
+      "Student Email (Access Locked)", 
+      "Parent Email",
+      "Parent Phone", 
+      "Origin Country", 
+      "Country of Residence", 
+      "City",
+      "Program Selection", 
+      "Group Hours", 
+      "Course Start Date", 
+      "Course End Date",
+      "Product Enrolled (Batch)", 
+      "Course Price", 
+      "Sold Price", 
+      "Discount", 
+      "Discount %",
+      "Full Paid?", 
+      "Amount Paid", 
+      "Due Amount", 
+      "Due Date",
+      "Terms Accepted?", 
+      "Parent Legal Signature", 
+      "Signed At (IST)",
+      "Current School", 
+      "Mock Score", 
+      "Target Score", 
+      "Target Month", 
+      "Target School",
+      "Admission Status", 
+      "Timestamp (IST)",
+      "Student Photo (Image)",
+      "Student Photo (Drive Link)"
+    ];
     
-    // Auto-create header row if sheet is empty
+    // Auto-create header row if sheet is empty, or auto-append missing photo columns on existing sheets
     if (sheet.getLastRow() === 0) {
-      sheet.appendRow([
-        "Booking ID", 
-        "Sale Date (IST)", 
-        "Academic Year", 
-        "Sales Representative", 
-        "Source of Lead (Internal)",
-        "Authenticity Audit (Who Filled)", 
-        "Parent Device & IP Audit",
-        "Student Name", 
-        "Father Name", 
-        "Grade", 
-        "Student Email (Access Locked)", 
-        "Parent Email",
-        "Parent Phone", 
-        "Origin Country", 
-        "Country of Residence", 
-        "City",
-        "Program Selection", 
-        "Group Hours", 
-        "Course Start Date", 
-        "Course End Date",
-        "Product Enrolled (Batch)", 
-        "Course Price", 
-        "Sold Price", 
-        "Discount", 
-        "Discount %",
-        "Full Paid?", 
-        "Amount Paid", 
-        "Due Amount", 
-        "Due Date",
-        "Terms Accepted?", 
-        "Parent Legal Signature", 
-        "Signed At (IST)",
-        "Current School", 
-        "Mock Score", 
-        "Target Score", 
-        "Target Month", 
-        "Target School",
-        "Admission Status", 
-        "Timestamp (IST)"
-      ]);
-      
-      // Professional styling for header
-      var headerRange = sheet.getRange(1, 1, 1, 39);
+      sheet.appendRow(expectedHeaders);
+      var headerRange = sheet.getRange(1, 1, 1, expectedHeaders.length);
       headerRange.setFontWeight("bold");
       headerRange.setBackground("#0f172a");
       headerRange.setFontColor("#ffffff");
       sheet.setFrozenRows(1);
+    } else if (sheet.getLastColumn() < expectedHeaders.length) {
+      var currentLastCol = sheet.getLastColumn();
+      var missingCount = expectedHeaders.length - currentLastCol;
+      var missingHeaders = expectedHeaders.slice(currentLastCol);
+      var missingRange = sheet.getRange(1, currentLastCol + 1, 1, missingCount);
+      missingRange.setValues([missingHeaders]);
+      missingRange.setFontWeight("bold");
+      missingRange.setBackground("#0f172a");
+      missingRange.setFontColor("#ffffff");
+    }
+
+    // Upload student photo (Base64 Data URL) to Google Drive folder "PW Global - Student Photos"
+    var photoDriveUrl = "";
+    var photoDirectImgUrl = "";
+    var incomingPhotoDataUrl = (data.photoUrl || "").toString().trim();
+
+    if (incomingPhotoDataUrl.indexOf("data:image/") === 0 && incomingPhotoDataUrl.indexOf("base64,") !== -1) {
+      try {
+        var parts = incomingPhotoDataUrl.split("base64,");
+        var mimeMatch = parts[0].match(/data:(image\/[a-zA-Z0-9+.-]+);/);
+        var mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        var ext = mimeType.indexOf("png") !== -1 ? "png" : "jpg";
+        var bytes = Utilities.base64Decode(parts[1]);
+        var safeStudent = (data.studentName || "Student").toString().replace(/[^a-zA-Z0-9_\- ]/g, "").trim() || "Student";
+        var safeId = (data.id || "PWG").toString().replace(/[^a-zA-Z0-9_\-]/g, "");
+        var fileName = safeId + "_" + safeStudent + "." + ext;
+        var blob = Utilities.newBlob(bytes, mimeType, fileName);
+
+        var folderName = "PW Global - Student Photos";
+        var folders = DriveApp.getFoldersByName(folderName);
+        var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+        // Replace previous image if same student/booking re-submits
+        var oldFiles = folder.getFilesByName(fileName);
+        while (oldFiles.hasNext()) {
+          oldFiles.next().setTrashed(true);
+        }
+
+        var driveFile = folder.createFile(blob);
+        driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        var fileId = driveFile.getId();
+        photoDriveUrl = driveFile.getUrl();
+        photoDirectImgUrl = "https://drive.google.com/uc?export=view&id=" + fileId;
+      } catch (driveErr) {
+        photoDriveUrl = "Drive upload error: " + driveErr.toString();
+      }
+    } else if (incomingPhotoDataUrl.indexOf("http") === 0) {
+      photoDriveUrl = incomingPhotoDataUrl;
+      photoDirectImgUrl = incomingPhotoDataUrl;
     }
     
     // Format IST Timestamp
     var istTimestamp = data.submissionTimestampIST || Utilities.formatDate(new Date(), "Asia/Kolkata", "dd/MM/yyyy, hh:mm:ss a 'IST'");
 
-    // Build row array (39 columns)
+    // Build row array (41 columns)
     var newRow = [
       data.id || "",
       data.saleDate || "",
@@ -164,7 +217,9 @@ function doPost(e) {
       data.targetExamMonth || "",
       data.targetSchool || "",
       data.status === "completed" ? "CONFIRMED" : "PENDING_PARENT_SIGNATURE",
-      istTimestamp
+      istTimestamp,
+      "",
+      photoDriveUrl
     ];
 
     // Check if an entry already exists based on Booking ID & Student Email so parent signatures
@@ -174,6 +229,8 @@ function doPost(e) {
     var incomingPrevEmail = (data.previousStudentEmail || "").toString().trim().toLowerCase();
     var lastRow = sheet.getLastRow();
     var targetRow = -1;
+    var photoImgCol = 39;
+    var photoLinkCol = 40;
 
     if (lastRow >= 2) {
       var lastCol = Math.max(sheet.getLastColumn(), newRow.length);
@@ -189,6 +246,8 @@ function doPost(e) {
         else if (hdr.indexOf("student email") !== -1) emailCol = h;
         else if (hdr.indexOf("source of lead") !== -1) sourceCol = h;
         else if (hdr.indexOf("admission status") !== -1) statusCol = h;
+        else if (hdr.indexOf("student photo (image)") !== -1) photoImgCol = h;
+        else if (hdr.indexOf("student photo (drive") !== -1) photoLinkCol = h;
       }
 
       var existingData = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
@@ -228,24 +287,51 @@ function doPost(e) {
         }
       }
 
-      // Preserve counsellor's original Source of Lead if incoming is blank or defaulted to "Direct Inquiry"
+      // Preserve counsellor's original Source of Lead & existing Drive link if incoming sync lacks them
       if (targetRow !== -1) {
         var existingSource = (existingData[targetRow - 2][sourceCol] || "").toString().trim();
         if (existingSource && (!data.sourceOfLead || data.sourceOfLead === "Direct Inquiry")) {
           newRow[4] = existingSource;
+        }
+        if (!photoDriveUrl && existingData[targetRow - 2][photoLinkCol]) {
+          newRow[40] = existingData[targetRow - 2][photoLinkCol];
         }
       }
     }
 
     var writeRow = 2;
     if (targetRow !== -1) {
-      sheet.getRange(targetRow, 1, 1, newRow.length).setValues([newRow]);
+      // Write columns 1-39 & Drive Link (41) without overwriting existing cell image in Col 40 unless new photo uploaded
+      sheet.getRange(targetRow, 1, 1, 39).setValues([newRow.slice(0, 39)]);
+      sheet.getRange(targetRow, photoLinkCol + 1).setValue(newRow[40]);
       writeRow = targetRow;
     } else {
       // Insert row right below header (Row 2) so new entries appear on top!
       sheet.insertRowAfter(1);
       sheet.getRange(2, 1, 1, newRow.length).setValues([newRow]);
       writeRow = 2;
+    }
+
+    // Embed the student photo directly inside the Google Sheet cell (Col 40)
+    if (incomingPhotoDataUrl || photoDirectImgUrl) {
+      var imgCell = sheet.getRange(writeRow, photoImgCol + 1);
+      try {
+        if (typeof SpreadsheetApp.newCellImage === "function" && incomingPhotoDataUrl.indexOf("data:image/") === 0) {
+          var cellImage = SpreadsheetApp.newCellImage()
+            .setSourceUrl(incomingPhotoDataUrl)
+            .setAltTextTitle((data.studentName || "Student") + " (" + (data.id || "") + ")")
+            .build();
+          imgCell.setValue(cellImage);
+        } else if (photoDirectImgUrl) {
+          imgCell.setFormula('=IMAGE("' + photoDirectImgUrl + '", 1)');
+        }
+        sheet.setRowHeight(writeRow, 64);
+      } catch (imgErr) {
+        if (photoDirectImgUrl) {
+          imgCell.setFormula('=IMAGE("' + photoDirectImgUrl + '", 1)');
+          sheet.setRowHeight(writeRow, 64);
+        }
+      }
     }
 
     // Color code authenticity on the written row
@@ -263,6 +349,7 @@ function doPost(e) {
       id: data.id,
       action: targetRow !== -1 ? "updated_existing_row" : "inserted_new_row",
       row: writeRow,
+      photoDriveUrl: photoDriveUrl,
       sorted: "newest_on_top"
     })).setMimeType(ContentService.MimeType.JSON);
   } catch (error) {

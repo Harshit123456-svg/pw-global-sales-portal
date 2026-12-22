@@ -230,6 +230,9 @@ export async function PUT(
       // Trigger Google Sheet sync with IST timestamps (updates existing row by Booking ID / Student Email)
       try {
         sheetResult = await syncBookingToGoogleSheet(existing, previousStudentEmail);
+        if (sheetResult?.photoDriveUrl && existing.student) {
+          existing.student.photoDriveUrl = sheetResult.photoDriveUrl;
+        }
         existing.googleSheetSync = {
           synced: sheetResult?.synced ?? false,
           timestamp: new Date().toISOString(),
