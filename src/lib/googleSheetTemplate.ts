@@ -142,12 +142,15 @@ function doPost(e) {
     if (incomingPhotoDataUrl.indexOf("data:image/") === 0 && incomingPhotoDataUrl.indexOf("base64,") !== -1) {
       try {
         var parts = incomingPhotoDataUrl.split("base64,");
-        var mimeMatch = parts[0].match(/data:(image\/[a-zA-Z0-9+.-]+);/);
-        var mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        var headerMeta = parts[0] || "";
+        var semiIdx = headerMeta.indexOf(";");
+        var mimeType = (headerMeta.indexOf("data:") === 0 && semiIdx > 5)
+          ? headerMeta.substring(5, semiIdx)
+          : "image/jpeg";
         var ext = mimeType.indexOf("png") !== -1 ? "png" : "jpg";
         var bytes = Utilities.base64Decode(parts[1]);
-        var safeStudent = (data.studentName || "Student").toString().replace(/[^a-zA-Z0-9_\- ]/g, "").trim() || "Student";
-        var safeId = (data.id || "PWG").toString().replace(/[^a-zA-Z0-9_\-]/g, "");
+        var safeStudent = (data.studentName || "Student").toString().replace(/[^a-zA-Z0-9_ -]/g, "").trim() || "Student";
+        var safeId = (data.id || "PWG").toString().replace(/[^a-zA-Z0-9_-]/g, "");
         var fileName = safeId + "_" + safeStudent + "." + ext;
         var blob = Utilities.newBlob(bytes, mimeType, fileName);
 
