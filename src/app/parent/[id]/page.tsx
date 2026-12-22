@@ -344,7 +344,7 @@ function ParentOnboardingContent() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) {
-      alert('Photo must be less than 10MB');
+      setErrorMsg('Student Photo must be less than 10MB.');
       return;
     }
     const reader = new FileReader();
@@ -372,6 +372,7 @@ function ParentOnboardingContent() {
         ctx?.drawImage(img, 0, 0, width, height);
         // Small sharp ~15KB JPEG
         setPhotoPreview(canvas.toDataURL('image/jpeg', 0.8));
+        setErrorMsg(null);
       };
       img.src = ev.target?.result as string;
     };
@@ -406,6 +407,11 @@ function ParentOnboardingContent() {
       setErrorMsg('City is mandatory.');
       return;
     }
+    if (!photoPreview) {
+      setErrorMsg('Student Photo is mandatory. Please upload a student photograph before continuing.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
 
     // Advance to Step 2: Terms and Conditions
     setStep(2);
@@ -416,6 +422,12 @@ function ParentOnboardingContent() {
     e.preventDefault();
     setErrorMsg(null);
 
+    if (!photoPreview) {
+      setErrorMsg('Student Photo is mandatory. Please upload a student photograph in Step 1.');
+      setStep(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (!termsAccepted) {
       setErrorMsg('You must check the box agreeing to the Admission Rules & Terms.');
       return;
@@ -835,8 +847,11 @@ function ParentOnboardingContent() {
               <button
                 type="button"
                 onClick={() => {
-                  if (studentName && studentEmail && parentEmail && countryOfResidence && city) {
+                  if (studentName && fatherName && studentEmail && parentEmail && countryOfResidence && city && photoPreview) {
+                    setErrorMsg(null);
                     setStep(2);
+                  } else if (!photoPreview) {
+                    setErrorMsg('Student Photo is mandatory. Please upload a student photograph before continuing to Terms & Conditions.');
                   }
                 }}
                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
@@ -1065,29 +1080,44 @@ function ParentOnboardingContent() {
                     />
                   </div>
 
-                  {/* Photo */}
+                  {/* Photo (Mandatory) */}
                   <div className="md:col-span-3 pt-1">
-                    <label className="block text-xs font-semibold text-slate-700 mb-2">Student Photo</label>
-                    <div className="flex items-center gap-4">
+                    <label className="block text-xs font-bold text-indigo-900 mb-2">
+                      Student Photo * <span className="text-red-500 font-bold">(Mandatory)</span>
+                    </label>
+                    <div className="flex flex-wrap items-center gap-4">
                       {photoPreview ? (
-                        <div className="relative group w-20 h-20 rounded-xl overflow-hidden border border-indigo-400">
-                          <img src={photoPreview} alt="Student" className="w-full h-full object-cover" />
-                          <button
-                            type="button"
-                            onClick={() => setPhotoPreview(null)}
-                            className="absolute inset-0 bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
+                        <div className="flex items-center gap-3">
+                          <div className="relative group w-20 h-20 rounded-xl overflow-hidden border-2 border-emerald-500 shadow-xs">
+                            <img src={photoPreview} alt="Student" className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => setPhotoPreview(null)}
+                              title="Remove and re-upload photo"
+                              className="absolute inset-0 bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                            <CheckCircle2 className="w-4 h-4" /> Photo Uploaded
+                          </span>
                         </div>
                       ) : (
-                        <label className="flex items-center gap-2 px-4 py-2.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl cursor-pointer hover:border-indigo-500 transition">
-                          <Upload className="w-4 h-4 text-slate-400" />
-                          <span className="text-xs font-bold text-slate-700">Upload Student Photo (Max 5MB)</span>
+                        <label className="flex items-center gap-2.5 px-4 py-3 bg-indigo-50/40 border-2 border-dashed border-indigo-300 rounded-xl cursor-pointer hover:border-indigo-500 hover:bg-indigo-50/70 transition">
+                          <Upload className="w-4 h-4 text-indigo-600" />
+                          <span className="text-xs font-bold text-indigo-900">
+                            Upload Student Photo * <span className="font-medium text-slate-500">(Max 10MB &bull; Required)</span>
+                          </span>
                           <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                         </label>
                       )}
                     </div>
+                    {!photoPreview && errorMsg && errorMsg.toLowerCase().includes('photo') && (
+                      <p className="mt-1.5 text-xs font-bold text-red-600">
+                        {errorMsg}
+                      </p>
+                    )}
                   </div>
                 </div>
 

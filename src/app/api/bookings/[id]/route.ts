@@ -93,6 +93,17 @@ export async function PUT(
         }, { status: 403 });
       }
     }
+
+    // REQUIREMENT: Student Photo collection is mandatory before completing admission
+    if (nowBecomingComplete) {
+      const effectivePhoto = (body.student?.photoUrl ?? existing.student?.photoUrl ?? '').trim();
+      if (!effectivePhoto) {
+        return NextResponse.json({
+          success: false,
+          error: 'Student Photo is mandatory before digitally signing and confirming admission.'
+        }, { status: 400 });
+      }
+    }
     const nowIST = getNowIST();
 
     // Capture parent device & network fingerprint for authenticity audit

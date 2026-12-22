@@ -926,7 +926,9 @@ export const CounsellorForm: React.FC<CounsellorFormProps> = ({
 
           {/* Photo */}
           <div className="md:col-span-3 pt-1">
-            <label className="block text-xs font-semibold text-slate-700 mb-2">Student Photo</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-2">
+              Student Photo <span className="text-slate-400 font-normal">(Optional here &bull; Mandatory on Parent Form)</span>
+            </label>
             <div className="flex items-center gap-4">
               {photoPreview ? (
                 <div className="relative group w-20 h-20 rounded-xl overflow-hidden border border-indigo-400">
